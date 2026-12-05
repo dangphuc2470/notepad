@@ -715,9 +715,21 @@ export const TabBar: React.FC = () => {
         }
     };
 
-    const contextPath = contextMenu
-        ? tabs.find((t) => t.id === contextMenu.id)?.filePath ?? null
+    const contextTab = contextMenu
+        ? tabs.find((t) => t.id === contextMenu.id) ?? null
         : null;
+
+    const resolveTabPath = async (tabId: string): Promise<string | null> => {
+        useEditorStore.getState().flushPendingContent();
+        const tab = useEditorStore.getState().tabs.find((t) => t.id === tabId);
+        if (!tab) return null;
+        if (tab.filePath) return tab.filePath;
+        return invoke<string>('write_draft_file', {
+            tabId: tab.id,
+            title: tab.title,
+            content: tab.content,
+        });
+    };
 
     return (
         <div
@@ -908,21 +920,39 @@ export const TabBar: React.FC = () => {
                     </div>
                     <div className="tab-context-divider" />
                     <div
-                        className={`tab-context-item${contextPath ? '' : ' is-disabled'}`}
-                        onClick={() => {
-                            if (!contextPath) return;
+                        className={`tab-context-item${contextTab ? '' : ' is-disabled'}`}
+                        onClick={async () => {
+                            if (!contextTab) return;
+                            const targetId = contextTab.id;
                             setContextMenu(null);
-                            revealItemInDir(contextPath).catch(console.error);
+                            try {
+                                const targetPath = await resolveTabPath(targetId);
+                                if (targetPath) {
+                                    await revealItemInDir(targetPath);
+                                }
+                            } catch (err) {
+                                console.error(err);
+                            }
                         }}
                     >
                         <span>Reveal in Finder</span>
                     </div>
                     <div
-                        className={`tab-context-item${contextPath ? '' : ' is-disabled'}`}
-                        onClick={() => {
-                            if (!contextPath) return;
+                        className={`tab-context-item${contextTab ? '' : ' is-disabled'}`}
+                        onClick={async () => {
+                            if (!contextTab) return;
+                            const targetId = contextTab.id;
                             setContextMenu(null);
-                            navigator.clipboard.writeText(contextPath).catch(console.error);
+                            try {
+                                const targetPath = await resolveTabPath(targetId);
+                                if (targetPath) {
+                                    await invoke('clipboard_write_text', { text: targetPath }).catch(() =>
+                                        navigator.clipboard.writeText(targetPath)
+                                    );
+                                }
+                            } catch (err) {
+                                console.error(err);
+                            }
                         }}
                     >
                         <span>Copy as Path</span>

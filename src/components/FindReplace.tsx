@@ -108,11 +108,33 @@ export const FindReplace: React.FC = () => {
         }
     }, [activeTab?.content, searchTerm, matchCase, wholeWord]);
 
+    const prevSearchParamsRef = useRef<{
+        searchTerm: string;
+        matchCase: boolean;
+        wholeWord: boolean;
+        showFindReplace: boolean;
+    } | null>(null);
+    const jumpOnNextSyncRef = useRef(false);
+
     useEffect(() => {
         if (!showFindReplace) {
+            prevSearchParamsRef.current = { searchTerm, matchCase, wholeWord, showFindReplace };
             notepadClearSearchMatches();
             return;
         }
+
+        const prev = prevSearchParamsRef.current;
+        const searchParamsChanged =
+            !prev ||
+            prev.searchTerm !== searchTerm ||
+            prev.matchCase !== matchCase ||
+            prev.wholeWord !== wholeWord ||
+            !prev.showFindReplace;
+        prevSearchParamsRef.current = { searchTerm, matchCase, wholeWord, showFindReplace };
+
+        const shouldJump = searchParamsChanged || jumpOnNextSyncRef.current;
+        jumpOnNextSyncRef.current = false;
+
         const positions = findMatches();
         setTotalMatches(positions.length);
         if (positions.length === 0) {
@@ -130,8 +152,10 @@ export const FindReplace: React.FC = () => {
         }
         setCurrentMatch(targetIndex);
 
-        const pos = positions[targetIndex];
-        notepadSelectRange(pos.index, pos.index + pos.length, false);
+        if (shouldJump) {
+            const pos = positions[targetIndex];
+            notepadSelectRange(pos.index, pos.index + pos.length, false);
+        }
         notepadSetSearchMatches(positions, targetIndex);
     }, [searchTerm, matchCase, wholeWord, activeTab?.content, showFindReplace, findMatches]);
 
@@ -157,6 +181,9 @@ export const FindReplace: React.FC = () => {
         if (positions.length === 0) return;
 
         const pos = positions[currentMatch] || positions[0];
+        if (getDocText(activeTab?.content).slice(pos.index, pos.index + pos.length) !== replaceTerm) {
+            jumpOnNextSyncRef.current = true;
+        }
         notepadReplaceRange(pos.index, pos.index + pos.length, replaceTerm);
         useEditorStore.getState().flushPendingContent();
     };

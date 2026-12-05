@@ -4,7 +4,7 @@ mod models;
 mod session;
 
 use file_ops::{read_file, write_file};
-use session::{clear_session, load_session, save_session};
+use session::{clear_session, load_session, save_session, write_draft_file};
 
 #[tauri::command]
 fn clipboard_write_text(text: String) -> Result<(), String> {
@@ -980,6 +980,7 @@ pub fn run() {
             save_session,
             load_session,
             clear_session,
+            write_draft_file,
             is_last_window,
             clipboard_write_text,
             clipboard_read_text,
